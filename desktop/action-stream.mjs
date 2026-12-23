@@ -1,4 +1,4 @@
-import { axTarget, delay, fixDragEndKey, modelAction, visibleOnly } from '../src/actions.mjs'
+import { axTarget, delay, fixDragEndKey, isMetadataAction, modelAction, visibleOnly } from '../src/actions.mjs'
 
 export class StreamError extends Error {
   constructor(message = '模型流式响应无效', options = {}) {
@@ -15,8 +15,9 @@ function invalid(options) {
 // patched (5.2.7z32 envelope tolerant): local models sometimes prefix prose / <tool_call> before the JSON envelope
 const openPlain = /^[^`]*?\{\s*"actions"\s*:\s*\[\s*$/
 const openFenced = /^[\s\S]*?```(?:json(?=\s))?\s*\{\s*"actions"\s*:\s*\[\s*$/i
-const closePlain = /^\s*\]\s*\}\s*(?:<\/tool_call>)?\s*$/
-const closeFenced = /^\s*\]\s*\}\s*```\s*(?:<\/tool_call>)?\s*$/
+// Models may append scalar top-level fields after the actions array ({"actions":[...],"note":"..."}) — valid JSON.
+const closePlain = new RegExp(String.raw`^\s*\]\s*(?:,\s*"(?:[^"\\]|\\.)*"\s*:\s*(?:"(?:[^"\\]|\\.)*"|true|false|null|-?\d+(?:\.\d+)?))*\s*\}\s*(?:<\/tool_call>)?\s*$`)
+const closeFenced = new RegExp(String.raw`^\s*\]\s*(?:,\s*"(?:[^"\\]|\\.)*"\s*:\s*(?:"(?:[^"\\]|\\.)*"|true|false|null|-?\d+(?:\.\d+)?))*\s*\}\s*\x60\x60\x60\s*(?:<\/tool_call>)?\s*$`)
 
 // Scan the canonical {"actions":[...]} envelope once, allowing an optional
 // matching markdown JSON fence. Only a closed object is a preview candidate.
@@ -72,6 +73,11 @@ function candidates(signal, notify, controls, ax) {
           raw = JSON.parse(fixDragEndKey(text.slice(start, end)))
         } catch {
           invalid()
+        }
+        // Commentary objects such as {"name":"note","text":"..."} are not gestures; skip them.
+        if (isMetadataAction(raw)) {
+          end = i + 1
+          continue
         }
         let candidate
         try {

@@ -445,7 +445,8 @@ test('DeepSeek compatible chat vision sends safe JSON/reasoning options, strips 
   }
   const baseTask = { goal: 'Click Save', config: { desktop: true, speed: 'fast' }, history: [], memory: [], rounds: 1 }
 
-  // 1. Normal DeepSeek turn sends reasoning_effort: low and response_format: json_object,
+  // 1. Normal DeepSeek turn sends reasoning_effort: none (low could spend the whole max_tokens
+  //    budget on reasoning and return empty content with finish_reason=length) and response_format: json_object,
   //    and falls back cleanly when a strict gateway rejects optional parameters one at a time.
   const sentBodies = []
   const actions = await planChatVision(
@@ -477,7 +478,7 @@ test('DeepSeek compatible chat vision sends safe JSON/reasoning options, strips 
     },
   )
   assert.equal(sentBodies.length, 3)
-  assert.equal(sentBodies[0].reasoning_effort, 'low')
+  assert.equal(sentBodies[0].reasoning_effort, 'none')
   assert.deepEqual(sentBodies[0].response_format, { type: 'json_object' })
   assert.equal(sentBodies[0].thinking, undefined)
   assert.equal(sentBodies[1].reasoning_effort, undefined)
